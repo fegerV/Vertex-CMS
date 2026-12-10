@@ -131,6 +131,7 @@ Last updated: `2026-11-11`
   - disabled module and unconfigured provider are reported as stable `422` errors (`ai_disabled`, `ai_provider_not_configured`)
   - repeatable smoke check without an API key: `php artisan builder:ai-smoke` (`app/Console/Commands/BuilderAiSmokeCommand.php`, stub at `scripts/smoke/ai-provider-stub.php`); it generates a page, edits one block, saves, asserts the rest is untouched and rolls everything back
   - the same smoke flow is covered in CI by `tests/Feature/BuilderAiSmokeCommandTest.php`
+  - one-command release check: `bash scripts/release-check.sh` (tests + `npm run build` + `builder:ai-smoke`, prints a pass/fail table and exits non-zero on any failure)
 
 ## Current Stage
 

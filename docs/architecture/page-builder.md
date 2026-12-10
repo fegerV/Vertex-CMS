@@ -378,6 +378,18 @@ php artisan builder:ai-smoke
 
 Та же проверка выполняется в CI через `tests/Feature/BuilderAiSmokeCommandTest.php`.
 
+Перед релизом удобно прогнать всё одной командой:
+
+```bash
+bash scripts/release-check.sh
+```
+
+Она последовательно запускает `php artisan test`, `npm run build` и
+`php artisan builder:ai-smoke`, печатает таблицу итогов и возвращает `1`, если
+хотя бы один шаг упал. Флаги `--skip-tests`, `--skip-build`, `--skip-ai-smoke`
+позволяют сузить прогон, а `PHP_BIN` и `AI_PORT` задают путь к PHP и порт
+заглушки.
+
 ## Decision
 
 Use TipTap for rich text inside the existing JSON/block-based page builder, not as a replacement for the builder architecture itself.
