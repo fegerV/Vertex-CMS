@@ -15,6 +15,7 @@ use App\Models\PageRevision;
 use App\System\Services\ActivityLogService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -46,7 +47,12 @@ class AdvancedBuilderController extends Controller
             'content' => ['required', 'array'],
             'title' => ['sometimes', 'string', 'max:255'],
             'create_revision' => ['boolean'],
+            'expected_updated_at' => ['sometimes', 'nullable', 'string', 'max:40'],
         ]);
+
+        if ($stale = $this->stalePageResponse($page, $payload['expected_updated_at'] ?? null)) {
+            return $stale;
+        }
 
         $sections = $this->builder->normalizeSections($payload['content']);
         $errors = $this->builder->validateBlocks($sections);
@@ -83,6 +89,7 @@ class AdvancedBuilderController extends Controller
                 'ok' => true,
                 'message' => 'Saved successfully',
                 'page' => $page->fresh(),
+                'updated_at' => $page->fresh()->updated_at?->toIso8601String(),
                 'revisions_count' => $page->revisions()->count(),
                 'auto_save_at' => now()->addMinutes(2)->toIso8601String(),
             ]);
@@ -150,7 +157,12 @@ class AdvancedBuilderController extends Controller
     {
         $payload = $request->validate([
             'content' => ['required', 'array'],
+            'expected_updated_at' => ['sometimes', 'nullable', 'string', 'max:40'],
         ]);
+
+        if ($stale = $this->stalePageResponse($page, $payload['expected_updated_at'] ?? null)) {
+            return $stale;
+        }
 
         $sections = $this->builder->normalizeSections($payload['content']);
         $errors = $this->builder->validateBlocks($sections);
@@ -180,6 +192,41 @@ class AdvancedBuilderController extends Controller
             'saved_at' => now()->toIso8601String(),
             'updated_at' => $page->fresh()->updated_at?->toIso8601String(),
         ]);
+    }
+
+    /**
+     * Reject a write when the page was saved by someone else after it was loaded.
+     * Without this check the last writer silently discards the other editor's work.
+     */
+    protected function stalePageResponse(Page $page, ?string $expected): ?JsonResponse
+    {
+        if ($expected === null || $expected === '') {
+            return null;
+        }
+
+        try {
+            $expectedAt = Carbon::parse($expected);
+        } catch (\Throwable) {
+            return response()->json([
+                'ok' => false,
+                'error' => 'invalid_expected_updated_at',
+                'message' => 'Некорректная метка версии страницы.',
+            ], 422);
+        }
+
+        $current = $page->updated_at;
+
+        if ($current === null || $current->equalTo($expectedAt)) {
+            return null;
+        }
+
+        return response()->json([
+            'ok' => false,
+            'error' => 'stale_page',
+            'message' => 'Страницу изменил другой редактор. Загрузите страницу заново, чтобы не потерять его правки.',
+            'updated_at' => $current->toIso8601String(),
+            'updated_by' => $page->updated_by,
+        ], 409);
     }
 
     public function restoreRevision(Page $page, PageRevision $revision): JsonResponse

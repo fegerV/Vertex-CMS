@@ -463,6 +463,154 @@ class BuilderContractTest extends TestCase
         $this->assertSame('Autosaved safely', $revision->content_json['sections'][0]['blocks'][0]['settings']['text']);
     }
 
+    public function test_builder_save_accepts_the_loaded_page_version(): void
+    {
+        $editor = $this->makeUserWithRole('editor');
+        $page = $this->createPage();
+        $loadedAt = $page->fresh()->updated_at->toIso8601String();
+
+        $response = $this->actingAs($editor)->postJson("/admin/pages/{$page->id}/builder/advanced/save", [
+            'expected_updated_at' => $loadedAt,
+            'content' => [[
+                'id' => 'section-current',
+                'settings' => [],
+                'blocks' => [[
+                    'id' => 'block-current',
+                    'type' => 'heading',
+                    'settings' => ['text' => 'Current version write'],
+                ]],
+            ]],
+        ]);
+
+        $response->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonStructure(['updated_at']);
+
+        $this->assertSame(
+            'Current version write',
+            $page->fresh()->content_json['sections'][0]['blocks'][0]['settings']['text']
+        );
+    }
+
+    public function test_builder_save_rejects_write_when_another_editor_saved_first(): void
+    {
+        $editor = $this->makeUserWithRole('editor');
+        $page = $this->createPage([
+            'content_json' => [
+                'version' => '1.0',
+                'layout' => 'default',
+                'sections' => [[
+                    'id' => 'shared-section',
+                    'settings' => [],
+                    'blocks' => [[
+                        'id' => 'shared-block',
+                        'type' => 'heading',
+                        'settings' => ['text' => 'Original'],
+                    ]],
+                ]],
+            ],
+        ]);
+
+        // The editor opened the page five minutes ago.
+        $page->forceFill(['updated_at' => now()->subMinutes(5)])->saveQuietly();
+        $loadedAt = $page->fresh()->updated_at->toIso8601String();
+
+        $this->actingAs($editor)->postJson("/admin/pages/{$page->id}/builder/auto-save", [
+            'content' => [[
+                'id' => 'shared-section',
+                'settings' => [],
+                'blocks' => [[
+                    'id' => 'shared-block',
+                    'type' => 'heading',
+                    'settings' => ['text' => 'Saved by someone else'],
+                ]],
+            ]],
+        ])->assertOk();
+
+        $response = $this->actingAs($editor)->postJson("/admin/pages/{$page->id}/builder/advanced/save", [
+            'expected_updated_at' => $loadedAt,
+            'content' => [[
+                'id' => 'shared-section',
+                'settings' => [],
+                'blocks' => [[
+                    'id' => 'shared-block',
+                    'type' => 'heading',
+                    'settings' => ['text' => 'My stale edit'],
+                ]],
+            ]],
+        ]);
+
+        $response->assertStatus(409)
+            ->assertJsonPath('ok', false)
+            ->assertJsonPath('error', 'stale_page')
+            ->assertJsonStructure(['message', 'updated_at']);
+
+        $this->assertSame(
+            'Saved by someone else',
+            $page->fresh()->content_json['sections'][0]['blocks'][0]['settings']['text']
+        );
+    }
+
+    public function test_builder_autosave_rejects_stale_version_without_creating_a_revision(): void
+    {
+        $editor = $this->makeUserWithRole('editor');
+        $page = $this->createPage();
+
+        $page->forceFill(['updated_at' => now()->subMinutes(5)])->saveQuietly();
+        $loadedAt = $page->fresh()->updated_at->toIso8601String();
+
+        $this->actingAs($editor)->postJson("/admin/pages/{$page->id}/builder/auto-save", [
+            'content' => [[
+                'id' => 'other-section',
+                'settings' => [],
+                'blocks' => [[
+                    'id' => 'other-block',
+                    'type' => 'heading',
+                    'settings' => ['text' => 'Other editor'],
+                ]],
+            ]],
+        ])->assertOk();
+
+        $revisionsBefore = PageRevision::query()->where('page_id', $page->id)->count();
+
+        $response = $this->actingAs($editor)->postJson("/admin/pages/{$page->id}/builder/auto-save", [
+            'expected_updated_at' => $loadedAt,
+            'content' => [[
+                'id' => 'stale-section',
+                'settings' => [],
+                'blocks' => [[
+                    'id' => 'stale-block',
+                    'type' => 'heading',
+                    'settings' => ['text' => 'Stale autosave'],
+                ]],
+            ]],
+        ]);
+
+        $response->assertStatus(409)->assertJsonPath('error', 'stale_page');
+
+        $this->assertSame(
+            $revisionsBefore,
+            PageRevision::query()->where('page_id', $page->id)->count()
+        );
+    }
+
+    public function test_builder_save_rejects_invalid_version_timestamp(): void
+    {
+        $editor = $this->makeUserWithRole('editor');
+        $page = $this->createPage();
+
+        $response = $this->actingAs($editor)->postJson("/admin/pages/{$page->id}/builder/advanced/save", [
+            'expected_updated_at' => 'not-a-date',
+            'content' => [[
+                'id' => 'invalid-date-section',
+                'settings' => [],
+                'blocks' => [],
+            ]],
+        ]);
+
+        $response->assertStatus(422)->assertJsonPath('error', 'invalid_expected_updated_at');
+    }
+
     public function test_builder_import_returns_sections_without_persisting_page_content(): void
     {
         $editor = $this->makeUserWithRole('editor');

@@ -390,6 +390,32 @@ bash scripts/release-check.sh
 позволяют сузить прогон, а `PHP_BIN` и `AI_PORT` задают путь к PHP и порт
 заглушки.
 
+## Save conflicts
+
+The builder sends the page version it loaded as `expected_updated_at` on both
+`POST /admin/pages/{page}/builder/advanced/save` and
+`POST /admin/pages/{page}/builder/auto-save`. If the page has a newer
+`updated_at`, the server answers `409` with `error: stale_page` and the
+`updated_at` of the current version. Nothing is written and no revision is
+created, so one editor cannot silently overwrite another editor's work.
+
+The canvas shows a bar with two choices: reload the page (keep the other
+editor's version) or save over it (take the current server version as the new
+base). An invalid timestamp is rejected with `422`
+`invalid_expected_updated_at`.
+
+The check uses `updated_at`, so it has second precision on SQLite: two writes
+inside the same second are not detected. That is acceptable for the two-editor
+case; a monotonic version column would be needed for stronger guarantees.
+
+## Browser test
+
+`npm run test:e2e` runs Playwright against a disposable SQLite database
+(`scripts/e2e/start-server.sh`). The specs cover the page list, the builder
+command bar, selecting and saving a block, and the stale-page conflict. They use
+the installed Chrome (`channel: 'chrome'`) and run in CI in the `browser-tests`
+job.
+
 ## Decision
 
 Use TipTap for rich text inside the existing JSON/block-based page builder, not as a replacement for the builder architecture itself.

@@ -11,7 +11,9 @@ export function useBuilderPersistence({
     let lastPersistedPayload = JSON.stringify({ content: sections.value });
     let lastAutoSavePayload = '';
     let lastLivePreviewPayload = '';
+    let baseUpdatedAt = page?.updated_at || null;
     const saving = ref(false);
+    const staleConflict = ref(null);
     const showPreview = ref(false);
     const showRevisions = ref(false);
     const previewHtml = ref('');
@@ -56,10 +58,34 @@ export function useBuilderPersistence({
                 return 'Сохранение...';
             case 'error':
                 return 'Ошибка сохранения';
+            case 'conflict':
+                return 'Страница изменена другим редактором';
             default:
                 return '';
         }
     });
+
+    const syncUpdatedAt = (data) => {
+        const next = data?.updated_at || data?.page?.updated_at || null;
+
+        if (next) {
+            baseUpdatedAt = next;
+        }
+    };
+
+    const handleStaleResponse = (response, data) => {
+        if (response.status !== 409 && data?.error !== 'stale_page') {
+            return false;
+        }
+
+        staleConflict.value = {
+            message: data?.message || 'Страницу изменил другой редактор.',
+            updated_at: data?.updated_at || null,
+        };
+        autoSaveStatus.value = 'conflict';
+
+        return true;
+    };
 
     const hasPendingChanges = computed(() => JSON.stringify({ content: sections.value }) !== lastPersistedPayload);
 
@@ -77,6 +103,7 @@ export function useBuilderPersistence({
             title: page.title,
             content: sections.value,
             create_revision: true,
+            expected_updated_at: baseUpdatedAt,
         });
 
         saving.value = true;
@@ -94,8 +121,10 @@ export function useBuilderPersistence({
             const data = await parseJsonResponse(response);
             if (response.ok && data.ok) {
                 autoSaveStatus.value = 'saved';
+                staleConflict.value = null;
+                syncUpdatedAt(data);
                 syncPersistedPayload();
-            } else {
+            } else if (!handleStaleResponse(response, data)) {
                 autoSaveStatus.value = 'error';
                 const message = responseErrorMessage(data, 'Не удалось сохранить страницу');
                 alert(`Ошибка: ${message}`);
@@ -184,8 +213,8 @@ export function useBuilderPersistence({
     const autoSave = async () => {
         const payload = JSON.stringify({ content: sections.value });
 
-        if (saving.value || payload === lastAutoSavePayload || payload === lastPersistedPayload) {
-            autoSaveStatus.value = 'saved';
+        if (saving.value || staleConflict.value || payload === lastAutoSavePayload || payload === lastPersistedPayload) {
+            autoSaveStatus.value = staleConflict.value ? 'conflict' : 'saved';
             return;
         }
 
@@ -198,21 +227,35 @@ export function useBuilderPersistence({
                     'Content-Type': 'application/json',
                     'X-CSRF-TOKEN': csrfToken,
                 },
-                body: payload,
+                body: JSON.stringify({ content: sections.value, expected_updated_at: baseUpdatedAt }),
             });
+            const data = await parseJsonResponse(response);
             if (!response.ok) {
-                autoSaveStatus.value = 'error';
+                if (!handleStaleResponse(response, data)) {
+                    autoSaveStatus.value = 'error';
+                }
                 return;
             }
-            const data = await parseJsonResponse(response);
             autoSaveStatus.value = data.ok === false ? 'error' : 'saved';
             if (data.ok !== false) {
                 lastAutoSavePayload = payload;
+                syncUpdatedAt(data);
                 syncPersistedPayload(payload);
             }
         } catch (error) {
             autoSaveStatus.value = 'error';
         }
+    };
+
+    const reloadPage = () => {
+        window.location.reload();
+    };
+
+    const overwriteStale = async () => {
+        baseUpdatedAt = staleConflict.value?.updated_at || baseUpdatedAt;
+        staleConflict.value = null;
+
+        await saveContent();
     };
 
     const previewContent = async () => {
@@ -365,6 +408,9 @@ export function useBuilderPersistence({
 
     return {
         saving,
+        staleConflict,
+        reloadPage,
+        overwriteStale,
         showPreview,
         showRevisions,
         previewHtml,

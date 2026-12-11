@@ -46,6 +46,17 @@
             </div>
         </header>
 
+        <div v-if="staleConflict" class="vc-builder-conflict" role="alert">
+            <div class="vc-builder-conflict-copy">
+                <strong>Страница изменена другим редактором</strong>
+                <span>{{ staleConflict.message }}</span>
+            </div>
+            <div class="vc-builder-conflict-actions">
+                <button type="button" class="vc-builder-appbar-button" @click="reloadPage">Загрузить заново</button>
+                <button type="button" class="vc-builder-appbar-button" @click="overwriteStale">Сохранить поверх</button>
+            </div>
+        </div>
+
         <aside class="vc-builder-sidebar vc-builder-shell-pane vc-builder-shell-pane-left vc-builder-scroll" :class="`vc-builder-sidebar-mode-${sidebarMode}`">
             <div class="vc-builder-sidebar-stack">
                 <section class="vc-builder-surface-card">
@@ -2422,6 +2433,9 @@ const {
     livePreviewError,
     autoSaveStatus,
     autoSaveStatusText,
+    staleConflict,
+    reloadPage,
+    overwriteStale,
     hasPendingChanges,
     revisions,
     saveContent,

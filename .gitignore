@@ -70,3 +70,6 @@ build/
 # Local database
 /database/*.sqlite
 /database/*.sqlite.*
+# Playwright
+/test-results/
+/playwright-report/

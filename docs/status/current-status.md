@@ -143,6 +143,15 @@ Last updated: `2026-11-11`
   - `PaginationServiceProvider` is registered again, so `GET /admin/pages` (and every `->links()` view) no longer answers 500
   - covered by `tests/Feature/AdminPagesIndexTest.php`
 
+### Builder save safety and browser checks
+
+- builder saves and autosaves now send `expected_updated_at`; a write against an older page version is rejected with `409 stale_page`, no revision is created and the other editor's content stays intact
+- the canvas shows a conflict bar with «Загрузить заново» and «Сохранить поверх»; autosave pauses while the conflict is unresolved
+- covered by four new tests in `tests/Feature/BuilderContractTest.php`
+- a Playwright suite now checks the builder in a real browser: `npm run test:e2e` (4 specs: page list, command bar, block select + save, save conflict)
+- the suite boots its own server on a throwaway SQLite file via `scripts/e2e/start-server.sh` and uses the fixture `BuilderE2eSeeder`; it never touches the working database
+- CI has a new `browser-tests` job that builds assets and runs the suite
+
 ## Current Stage
 
 ### Product stage
