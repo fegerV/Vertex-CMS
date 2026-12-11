@@ -53,7 +53,7 @@
         }
     </style>
 </head>
-<body class="bg-slate-100 text-slate-900 antialiased dark:bg-slate-900 dark:text-slate-100" x-data="{ sidebarOpen: false, sidebarCollapsed: false, searchOpen: false, userMenuOpen: false }" :class="{ 'sidebar-collapsed': sidebarCollapsed && !sidebarOpen }">
+<body class="bg-slate-100 text-slate-900 antialiased dark:bg-slate-900 dark:text-slate-100 @yield('body_class')" x-data="{ sidebarOpen: false, sidebarCollapsed: false, searchOpen: false, userMenuOpen: false }" :class="{ 'sidebar-collapsed': sidebarCollapsed && !sidebarOpen }">
     @php
         $user = auth()->user();
         $navigation = [
@@ -159,11 +159,11 @@
         style="display: none;"
     ></div>
 
-    <div class="min-h-screen lg:flex">
+    <div class="min-h-screen lg:flex vc-admin-shell">
         <!-- Sidebar -->
         <aside 
             :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
-            class="fixed inset-y-0 left-0 z-50 w-60 transform bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 transition-all duration-300 ease-in-out lg:static lg:min-h-screen"
+            class="vc-admin-sidebar fixed inset-y-0 left-0 z-50 w-60 transform bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 transition-all duration-300 ease-in-out lg:static lg:min-h-screen"
             :class="{ 'lg:w-18': sidebarCollapsed && !sidebarOpen }"
         >
             <!-- Logo & Collapse toggle -->
@@ -268,9 +268,9 @@
         </aside>
 
         <!-- Main content -->
-        <div class="flex-1 flex flex-col min-w-0">
+        <div class="flex-1 flex flex-col min-w-0 vc-main-column">
             <!-- Top header -->
-            <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/80 backdrop-blur-md">
+            <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/80 backdrop-blur-md vc-topbar">
                 <div class="flex items-center justify-between gap-4 px-4 py-2.5">
                     <!-- Left: Menu button & Page title -->
                     <div class="flex items-center gap-4">
@@ -345,9 +345,9 @@
             </header>
 
             <!-- Page content -->
-            <main class="flex-1 px-4 py-4 overflow-y-auto">
+            <main class="flex-1 px-4 py-4 overflow-y-auto vc-admin-main">
                 <!-- Page header with title and actions -->
-                <div class="mb-4">
+                <div class="mb-4 vc-page-header">
                     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <div>
                             <h1 class="text-xl font-bold text-slate-900">@yield('page_title', __('admin.dashboard'))</h1>
@@ -394,7 +394,11 @@
                     </div>
                 @endif
 
-                @yield('content')
+                @hasSection('page_wrap_class')
+                    <div class="@yield('page_wrap_class')">@yield('content')</div>
+                @else
+                    @yield('content')
+                @endif
             </main>
         </div>
     </div>

@@ -132,6 +132,16 @@ Last updated: `2026-11-11`
   - repeatable smoke check without an API key: `php artisan builder:ai-smoke` (`app/Console/Commands/BuilderAiSmokeCommand.php`, stub at `scripts/smoke/ai-provider-stub.php`); it generates a page, edits one block, saves, asserts the rest is untouched and rolls everything back
   - the same smoke flow is covered in CI by `tests/Feature/BuilderAiSmokeCommandTest.php`
   - one-command release check: `bash scripts/release-check.sh` (tests + `npm run build` + `builder:ai-smoke`, prints a pass/fail table and exits non-zero on any failure)
+- builder interface pass (every control was clicked in a headless Chrome session):
+  - the builder and design library now run full screen: the admin layout yields `body_class` and `page_wrap_class`, so the CMS sidebar and top bar are hidden on builder routes
+  - the command bar (search, `Сайт`/`Редактор`, revisions, export, import, preview, library) is visible again; it was hidden by `.vc-builder-toolbar-modern { display: none }`, which made revisions, export and import unreachable
+  - duplicate app bar buttons were removed; the app bar keeps brand, device, selection, autosave status, undo/redo, AI, save, and no longer overflows the viewport at 1280–1920 px
+  - the AI agent drawer uses an opaque surface and its own size rules instead of transparent Tailwind glass, so the inspector no longer shows through it
+  - selecting a block no longer crashes the builder: the inspector used the missing `blockMark()` helper and now renders the shared block icon
+  - export falls back to a JSON file download when the clipboard is blocked, and failures report the reason
+  - Cyrillic alert and prompt strings in `useBuilderPersistence.js` were restored from broken CP1251 mojibake
+  - `PaginationServiceProvider` is registered again, so `GET /admin/pages` (and every `->links()` view) no longer answers 500
+  - covered by `tests/Feature/AdminPagesIndexTest.php`
 
 ## Current Stage
 

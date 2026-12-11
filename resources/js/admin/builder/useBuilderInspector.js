@@ -20,7 +20,7 @@ export function useBuilderInspector({
 
         return inspectorPinned.value
             ? `${inspectorMode.value === 'section' ? 'Инспектор секции' : 'Инспектор блока'}`
-            : 'Инспектор';
+            : 'Ничего не выбрано';
     });
 
     const inspectorDescription = computed(() => {

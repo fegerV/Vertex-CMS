@@ -34,16 +34,12 @@
                 </span>
                 <button type="button" class="vc-builder-appbar-button" :disabled="!canUndo" @click="undo">Назад</button>
                 <button type="button" class="vc-builder-appbar-button" :disabled="!canRedo" @click="redo">Вперёд</button>
-                <button type="button" class="vc-builder-appbar-button" :class="{ 'vc-builder-appbar-button-active': canvasMode === 'live' }" @click="canvasMode = 'live'">Сайт</button>
-                <button type="button" class="vc-builder-appbar-button" :class="{ 'vc-builder-appbar-button-active': canvasMode === 'edit' }" @click="canvasMode = 'edit'">Редактор</button>
-                <button type="button" class="vc-builder-appbar-button" @click="previewContent">Просмотр</button>
                 <button
                     type="button"
                     class="vc-builder-appbar-button"
                     :class="{ 'vc-builder-appbar-button-active': aiOpen }"
                     @click="toggleAiPanel"
                 >AI-агент</button>
-                <button type="button" class="vc-builder-appbar-button" @click="openDesignLibrary">Библиотека</button>
                 <button type="button" class="vc-builder-appbar-save" :disabled="saving" @click="saveContent">
                     {{ saving ? 'Сохраняю…' : 'Сохранить' }}
                 </button>
@@ -368,70 +364,27 @@
 
         <main class="vc-builder-shell-pane vc-builder-shell-pane-main">
             <div class="vc-builder-toolbar vc-builder-toolbar-modern">
-                <div class="vc-builder-toolbar-main vc-builder-toolbar-main-editor">
-                    <div class="vc-builder-toolbar-group vc-builder-toolbar-group-selection">
-                        <p class="vc-builder-eyebrow">Редактор</p>
-                    <div class="vc-builder-selection-summary">
-                        <div class="vc-builder-selection-title">{{ selectionSummary.title }}</div>
-                        <div class="vc-builder-selection-copy">{{ selectionSummary.copy }}</div>
-                        <div class="vc-builder-selection-path">{{ selectionSummary.path }}</div>
-                    </div>
-                </div>
-
-                    <div class="vc-builder-toolbar-group vc-builder-toolbar-group-breakpoints">
-                        <p class="vc-builder-eyebrow">Устройство</p>
-                        <div class="mt-2 flex flex-wrap items-center gap-2">
-                            <button
-                                v-for="bp in breakpoints"
-                                :key="bp.name"
-                                type="button"
-                                class="vc-builder-chip"
-                                :class="{ 'vc-builder-chip-active': activeBreakpoint === bp.name }"
-                                @click="activeBreakpoint = bp.name"
-                            >
-                                {{ bp.label }}
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="vc-builder-toolbar-group vc-builder-toolbar-group-history">
-                        <p class="vc-builder-eyebrow">Навигация</p>
-                        <div class="mt-2 flex items-center gap-2">
-                            <button type="button" class="vc-button vc-button-secondary" :disabled="!canUndo" @click="undo">Назад</button>
-                            <button type="button" class="vc-button vc-button-secondary" :disabled="!canRedo" @click="redo">Вперёд</button>
-                        </div>
-                    </div>
-
-                    <div class="vc-builder-toolbar-group vc-builder-toolbar-group-search">
-                        <p class="vc-builder-eyebrow">Поиск по странице</p>
-                        <input
-                            v-model="contentSearchQuery"
-                            type="text"
-                            placeholder="Текст, тип блока или структура"
-                            class="vc-input mt-2"
-                        >
-                    </div>
+                <div class="vc-builder-toolbar-main">
+                    <input
+                        v-model="contentSearchQuery"
+                        type="search"
+                        placeholder="Поиск по странице"
+                        aria-label="Поиск по странице"
+                        class="vc-input vc-builder-toolbar-search"
+                    >
+                    <span class="vc-builder-history-chip">{{ currentHistoryLabel || 'Текущее состояние' }}</span>
                 </div>
 
                 <div class="vc-builder-toolbar-actions">
-                    <span class="vc-builder-status-chip">
-                        <span class="vc-builder-status-dot" :class="`vc-builder-status-dot-${autoSaveStatus}`"></span>
-                        {{ autoSaveStatusText }}
-                    </span>
-                    <span class="vc-builder-history-chip">{{ currentHistoryLabel || 'Текущее состояние' }}</span>
-                    <span class="vc-builder-history-chip vc-builder-history-chip-quiet">{{ selectionSummary.path }}</span>
                     <div class="vc-builder-toolbar-action-group">
-                        <button type="button" class="vc-button vc-button-secondary vc-builder-toolbar-tool" :class="{ 'vc-builder-toolbar-tool-active': canvasMode === 'live' }" @click="canvasMode = 'live'">Live</button>
+                        <button type="button" class="vc-button vc-button-secondary vc-builder-toolbar-tool" :class="{ 'vc-builder-toolbar-tool-active': canvasMode === 'live' }" @click="canvasMode = 'live'">Сайт</button>
                         <button type="button" class="vc-button vc-button-secondary vc-builder-toolbar-tool" :class="{ 'vc-builder-toolbar-tool-active': canvasMode === 'edit' }" @click="canvasMode = 'edit'">Редактор</button>
                         <button type="button" class="vc-button vc-button-secondary vc-builder-toolbar-tool" @click="showRevisions = true">Ревизии</button>
                         <button type="button" class="vc-button vc-button-secondary vc-builder-toolbar-tool" @click="exportCurrentSections">Экспорт</button>
                         <button type="button" class="vc-button vc-button-secondary vc-builder-toolbar-tool" @click="importSectionsPrompt">Импорт</button>
-                        <button type="button" class="vc-button vc-button-secondary vc-builder-toolbar-tool" @click="previewContent">Preview</button>
+                        <button type="button" class="vc-button vc-button-secondary vc-builder-toolbar-tool" @click="previewContent">Просмотр</button>
                         <button type="button" class="vc-button vc-button-secondary vc-builder-toolbar-tool" @click="openDesignLibrary">Библиотека</button>
                     </div>
-                    <button type="button" class="vc-button vc-button-primary vc-builder-save-action vc-builder-toolbar-tool-primary" :disabled="saving" @click="saveContent">
-                        {{ saving ? 'Сохранение...' : 'Сохранить страницу' }}
-                    </button>
                 </div>
             </div>
 
@@ -766,7 +719,9 @@
                     <section v-if="selectedBlockData" class="vc-builder-surface-card">
                         <p class="vc-builder-eyebrow">Выбор</p>
                         <div class="mt-3 flex items-center gap-3">
-                            <span class="vc-builder-block-mark">{{ blockMark(selectedBlockData.type) }}</span>
+                            <span class="vc-builder-block-mark" aria-hidden="true">
+                                <svg viewBox="0 0 20 20" fill="none" v-html="blockIconPath(selectedBlockData.type)"></svg>
+                            </span>
                             <div>
                                 <div class="text-sm font-semibold text-[var(--vc-text)]">{{ blockLabel(selectedBlockData.type) }}</div>
                                 <div class="text-xs text-[var(--vc-text-soft)]">{{ selectedBlockData.type }}</div>
@@ -930,7 +885,7 @@
 
         <aside
             v-if="aiOpen"
-            class="vc-builder-ai-panel fixed bottom-6 right-6 top-24 z-40 flex w-[380px] max-w-[calc(100vw-3rem)] flex-col overflow-hidden rounded-3xl border border-[var(--vc-border)] bg-[var(--vc-surface)] shadow-2xl"
+            class="vc-builder-ai-panel"
         >
             <header class="flex items-start justify-between gap-3 border-b border-[var(--vc-border)] px-5 py-4">
                 <div>

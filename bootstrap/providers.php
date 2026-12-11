@@ -13,6 +13,7 @@ use Illuminate\Foundation\Providers\ConsoleSupportServiceProvider;
 use Illuminate\Foundation\Providers\FoundationServiceProvider;
 use Illuminate\Hashing\HashServiceProvider;
 use Illuminate\Mail\MailServiceProvider;
+use Illuminate\Pagination\PaginationServiceProvider;
 use Illuminate\Session\SessionServiceProvider;
 use Illuminate\Translation\TranslationServiceProvider;
 use Illuminate\Validation\ValidationServiceProvider;
@@ -31,6 +32,7 @@ return [
     FoundationServiceProvider::class,
     HashServiceProvider::class,
     MailServiceProvider::class,
+    PaginationServiceProvider::class,
     SessionServiceProvider::class,
     TranslationServiceProvider::class,
     ValidationServiceProvider::class,
