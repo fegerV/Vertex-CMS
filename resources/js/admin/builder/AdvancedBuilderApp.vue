@@ -779,6 +779,7 @@
                         :settings="sections[selectedSection]?.settings || {}"
                         :config="sectionConfig"
                         :panel="inspectorTab"
+                        :device="activeBreakpoint"
                         @update="updateSectionSettings"
                     />
 

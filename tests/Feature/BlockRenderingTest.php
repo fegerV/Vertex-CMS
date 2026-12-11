@@ -556,4 +556,91 @@ class BlockRenderingTest extends TestCase
         $this->assertStringContainsString('vc-spacer', $html);
         $this->assertStringContainsString('height: 120px', $html);
     }
+
+    protected function renderSection(array $settings): string
+    {
+        return (string) app(PageRenderer::class)->render([
+            'version' => '1.0',
+            'layout' => 'default',
+            'sections' => [[
+                'id' => 'section-hero',
+                'settings' => $settings,
+                'blocks' => [[
+                    'id' => 'block-1',
+                    'type' => 'heading',
+                    'settings' => ['text' => 'Section body'],
+                ]],
+            ]],
+        ]);
+    }
+
+    public function test_section_device_overrides_emit_media_queries(): void
+    {
+        $html = $this->renderSection([
+            'padding_top' => 64,
+            'padding_bottom' => 64,
+            'background_color' => '#ffffff',
+            'responsive' => [
+                'tablet' => ['padding_top' => 32, 'padding_bottom' => 32],
+                'mobile' => ['padding_top' => 16, 'background_color' => '#0f172a'],
+            ],
+        ]);
+
+        $this->assertStringContainsString('data-vc-section-key="section-hero"', $html);
+        $this->assertStringContainsString('padding-top: 64px', $html);
+
+        $this->assertStringContainsString(
+            '@media (max-width: 1024px){[data-vc-section-key="section-hero"]{padding-top:32px !important;padding-bottom:32px !important}}',
+            $html
+        );
+        $this->assertStringContainsString(
+            '@media (max-width: 640px){[data-vc-section-key="section-hero"]{padding-top:16px !important;background-color:#0f172a !important}}',
+            $html
+        );
+    }
+
+    public function test_section_without_device_overrides_has_no_media_queries(): void
+    {
+        $html = $this->renderSection([
+            'padding_top' => 24,
+            'responsive' => [],
+        ]);
+
+        $this->assertStringNotContainsString('<style>', $html);
+        $this->assertStringNotContainsString('@media', $html);
+        $this->assertStringContainsString('padding-top: 24px', $html);
+    }
+
+    public function test_section_device_overrides_drop_unsafe_css_values(): void
+    {
+        $html = $this->renderSection([
+            'responsive' => [
+                'mobile' => [
+                    'padding_top' => '16px;}</style><script>alert(1)</script>',
+                    'background_color' => 'red}</style><script>alert(2)</script>',
+                ],
+            ],
+        ]);
+
+        $this->assertStringNotContainsString('<script>alert', $html);
+        $this->assertStringNotContainsString('</style><script', $html);
+        $this->assertStringNotContainsString('padding-top:16px;}', $html);
+    }
+
+    public function test_section_device_override_falls_back_to_index_key(): void
+    {
+        $html = (string) app(PageRenderer::class)->render([
+            'version' => '1.0',
+            'layout' => 'default',
+            'sections' => [[
+                'settings' => [
+                    'responsive' => ['mobile' => ['padding_top' => 8]],
+                ],
+                'blocks' => [],
+            ]],
+        ]);
+
+        $this->assertStringContainsString('data-vc-section-key="section-0"', $html);
+        $this->assertStringContainsString('padding-top:8px !important', $html);
+    }
 }

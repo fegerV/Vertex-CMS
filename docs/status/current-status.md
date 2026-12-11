@@ -143,6 +143,14 @@ Last updated: `2026-11-11`
   - `PaginationServiceProvider` is registered again, so `GET /admin/pages` (and every `->links()` view) no longer answers 500
   - covered by `tests/Feature/AdminPagesIndexTest.php`
 
+### Builder section device overrides
+
+- sections store tablet and mobile values in `settings.responsive`, next to the desktop values
+- the renderer emits `@media (max-width: 1024px)` and `@media (max-width: 640px)` rules for padding and background, anchored by `data-vc-section-key`
+- the builder canvas previews the values of the selected device, and the section inspector edits the override of that device with a «Сбросить» action
+- covered by four renderer tests in `tests/Feature/BlockRenderingTest.php` and one Playwright spec that saves the override and checks it after reload
+- block-level device settings are still to do
+
 ### Builder save safety and browser checks
 
 - builder saves and autosaves now send `expected_updated_at`; a write against an older page version is rejected with `409 stale_page`, no revision is created and the other editor's content stays intact

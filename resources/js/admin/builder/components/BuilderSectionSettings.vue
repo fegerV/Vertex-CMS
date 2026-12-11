@@ -25,6 +25,10 @@
         <template v-if="panel === 'all' || panel === 'style'">
             <div class="vc-builder-form-section">
                 <div class="vc-builder-form-title">Surface</div>
+                <div v-if="isResponsive" class="vc-builder-device-note">
+                    <span>Настройки для «{{ deviceLabel }}»</span>
+                    <button v-if="hasDeviceOverride" type="button" class="vc-builder-chip" @click="clearDeviceOverride">Сбросить</button>
+                </div>
                 <div v-if="surfaceTokens.length" class="mb-4">
                     <div class="vc-builder-field">
                         <label>Surface tokens</label>
@@ -34,7 +38,7 @@
                                 :key="token.id"
                                 type="button"
                                 class="vc-builder-chip"
-                                :class="{ 'vc-builder-chip-active': localSettings.background_color === token.color || (!localSettings.background_color && token.color === 'transparent') }"
+                                :class="{ 'vc-builder-chip-active': backgroundValue === token.color || (!backgroundValue && token.color === 'transparent') }"
                                 @click="applySurfaceToken(token)"
                             >
                                 {{ token.label }}
@@ -47,16 +51,16 @@
                     <div class="vc-builder-inline-actions">
                         <div class="vc-builder-swatch-row">
                             <div class="vc-builder-swatch">
-                                <input v-model="localSettings.background_color" type="color">
+                                <input :value="backgroundValue || '#ffffff'" type="color" @input="setField('background_color', $event.target.value)">
                             </div>
-                            <span class="vc-builder-field-hint">{{ localSettings.background_color || 'transparent' }}</span>
+                            <span class="vc-builder-field-hint">{{ backgroundValue || 'transparent' }}</span>
                         </div>
 
                         <button
-                            v-if="localSettings.background_color"
+                            v-if="backgroundValue"
                             type="button"
                             class="text-xs font-semibold text-[var(--vc-danger)]"
-                            @click="localSettings.background_color = null"
+                            @click="setField('background_color', null)"
                         >
                             Clear
                         </button>
@@ -64,31 +68,37 @@
                 </div>
             </div>
 
-            <div class="vc-builder-form-section">
-                <div class="vc-builder-form-title">Spacing</div>
-                <div class="vc-builder-field">
-                    <label>Top padding</label>
-                    <input
-                        v-model.number="localSettings.padding_top"
-                        type="range"
-                        min="0"
-                        max="160"
-                        class="vc-builder-range w-full"
-                    >
-                    <span class="vc-builder-range-value">{{ localSettings.padding_top || 16 }}px</span>
+                            <div class="vc-builder-form-section">
+                    <div class="vc-builder-form-title">Spacing</div>
+                    <div v-if="isResponsive" class="vc-builder-device-note">
+                        <span>Отступы для «{{ deviceLabel }}»</span>
+                        <button v-if="hasDeviceOverride" type="button" class="vc-builder-chip" @click="clearDeviceOverride">Сбросить</button>
+                    </div>
+                    <div class="vc-builder-field">
+                        <label>Top padding</label>
+                        <input
+                            :value="paddingTop"
+                            type="range"
+                            min="0"
+                            max="160"
+                            class="vc-builder-range w-full"
+                            @input="setField('padding_top', Number($event.target.value))"
+                        >
+                        <span class="vc-builder-range-value">{{ paddingTop }}px</span>
+                    </div>
+                    <div class="vc-builder-field">
+                        <label>Bottom padding</label>
+                        <input
+                            :value="paddingBottom"
+                            type="range"
+                            min="0"
+                            max="160"
+                            class="vc-builder-range w-full"
+                            @input="setField('padding_bottom', Number($event.target.value))"
+                        >
+                        <span class="vc-builder-range-value">{{ paddingBottom }}px</span>
+                    </div>
                 </div>
-                <div class="vc-builder-field">
-                    <label>Bottom padding</label>
-                    <input
-                        v-model.number="localSettings.padding_bottom"
-                        type="range"
-                        min="0"
-                        max="160"
-                        class="vc-builder-range w-full"
-                    >
-                    <span class="vc-builder-range-value">{{ localSettings.padding_bottom || 16 }}px</span>
-                </div>
-            </div>
         </template>
 
         <template v-if="panel === 'all' || panel === 'advanced'">
@@ -124,16 +134,41 @@ export default {
             type: String,
             default: 'all',
         },
+        device: {
+            type: String,
+            default: 'desktop',
+        },
     },
     emits: ['update'],
     data() {
         return {
-            localSettings: { ...this.settings },
+            localSettings: this.cloneSettings(this.settings),
             syncingFromProps: false,
             emitTimer: null,
         };
     },
     computed: {
+        isResponsive() {
+            return this.device !== 'desktop';
+        },
+        deviceLabel() {
+            return { tablet: 'Планшет', mobile: 'Телефон' }[this.device] || this.device;
+        },
+        deviceOverride() {
+            return this.localSettings.responsive?.[this.device] || {};
+        },
+        hasDeviceOverride() {
+            return Object.keys(this.deviceOverride).length > 0;
+        },
+        paddingTop() {
+            return this.resolveValue('padding_top');
+        },
+        paddingBottom() {
+            return this.resolveValue('padding_bottom');
+        },
+        backgroundValue() {
+            return this.resolveValue('background_color');
+        },
         presets() {
             return Array.isArray(this.config?.presets) ? this.config.presets : [];
         },
@@ -162,7 +197,7 @@ export default {
                     this.emitTimer = null;
                 }
                 this.syncingFromProps = true;
-                this.localSettings = { ...(newSettings || {}) };
+                this.localSettings = this.cloneSettings(newSettings);
                 this.$nextTick(() => {
                     this.syncingFromProps = false;
                 });
@@ -188,6 +223,66 @@ export default {
         this.emitSettingsUpdate();
     },
     methods: {
+        cloneSettings(settings) {
+            const source = settings || {};
+
+            return {
+                ...source,
+                responsive: JSON.parse(JSON.stringify(source.responsive || {})),
+            };
+        },
+        resolveValue(field) {
+            if (this.isResponsive) {
+                const override = this.deviceOverride[field];
+
+                if (override !== undefined && override !== null) {
+                    return override;
+                }
+            }
+
+            if (field === 'padding_top' || field === 'padding_bottom') {
+                return this.localSettings[field] ?? this.defaultSettings[field] ?? 16;
+            }
+
+            return this.localSettings[field] ?? null;
+        },
+        setField(field, value) {
+            if (! this.isResponsive) {
+                this.localSettings = {
+                    ...this.localSettings,
+                    [field]: value,
+                };
+                return;
+            }
+
+            const responsive = { ...(this.localSettings.responsive || {}) };
+            const overrides = { ...(responsive[this.device] || {}) };
+
+            if (value === null || value === undefined || value === '') {
+                delete overrides[field];
+            } else {
+                overrides[field] = value;
+            }
+
+            if (Object.keys(overrides).length) {
+                responsive[this.device] = overrides;
+            } else {
+                delete responsive[this.device];
+            }
+
+            this.localSettings = {
+                ...this.localSettings,
+                responsive,
+            };
+        },
+        clearDeviceOverride() {
+            const responsive = { ...(this.localSettings.responsive || {}) };
+            delete responsive[this.device];
+            this.localSettings = {
+                ...this.localSettings,
+                responsive,
+            };
+        },
         scheduleSettingsUpdate() {
             if (this.syncingFromProps) {
                 return;
@@ -217,10 +312,7 @@ export default {
             };
         },
         applySurfaceToken(token) {
-            this.localSettings = {
-                ...this.localSettings,
-                background_color: token?.color === 'transparent' ? null : token?.color,
-            };
+            this.setField('background_color', token?.color === 'transparent' ? null : token?.color);
         },
     },
 };

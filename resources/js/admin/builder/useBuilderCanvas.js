@@ -113,10 +113,28 @@ export function useBuilderCanvas({
         return Object.fromEntries(filtered.slice(0, 8));
     });
 
+    // The canvas shows the values for the device that is being previewed.
+    const deviceSetting = (section, field) => {
+        const device = activeBreakpoint.value;
+
+        if (device === 'desktop') {
+            return undefined;
+        }
+
+        const overrides = section.settings?.responsive?.[device];
+
+        return overrides && overrides[field] !== undefined && overrides[field] !== null
+            ? overrides[field]
+            : undefined;
+    };
+
     const sectionCanvasStyle = (section) => ({
-        backgroundColor: section.settings?.background_color ?? sectionDefaults.value.background_color ?? '',
-        paddingTop: `${section.settings?.padding_top ?? sectionDefaults.value.padding_top ?? 16}px`,
-        paddingBottom: `${section.settings?.padding_bottom ?? sectionDefaults.value.padding_bottom ?? 16}px`,
+        backgroundColor: deviceSetting(section, 'background_color')
+            ?? section.settings?.background_color
+            ?? sectionDefaults.value.background_color
+            ?? '',
+        paddingTop: `${deviceSetting(section, 'padding_top') ?? section.settings?.padding_top ?? sectionDefaults.value.padding_top ?? 16}px`,
+        paddingBottom: `${deviceSetting(section, 'padding_bottom') ?? section.settings?.padding_bottom ?? sectionDefaults.value.padding_bottom ?? 16}px`,
     });
 
     const isDraggedBlock = (sIndex, bIndex) => {

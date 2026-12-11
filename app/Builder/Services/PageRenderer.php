@@ -38,6 +38,12 @@ class PageRenderer
         return new HtmlString($html);
     }
 
+    /**
+     * Device overrides for a section. The keys are the device names the builder
+     * uses; the values are the max-width at which the override applies.
+     */
+    private const SECTION_BREAKPOINTS = ['tablet' => 1024, 'mobile' => 640];
+
     private function renderSection(array $section, int $index = 0, bool $editor = false): string
     {
         $blocks = $section['blocks'] ?? $section['children'] ?? [];
@@ -49,13 +55,106 @@ class PageRenderer
             'padding-bottom' => $this->size($sectionSettings['padding_bottom'] ?? $section['padding_bottom'] ?? null),
         ]);
         $class = trim('vc-section '.($sectionSettings['css_class'] ?? $section['css_class'] ?? ''));
-        $attributes = $editor
-            ? ' data-vc-section-id="'.e($section['id'] ?? '').'" data-vc-section-index="'.e((string) $index).'"'
-            : '';
+        $key = $this->sectionKey($section, $index);
+        $attributes = ' data-vc-section-key="'.e($key).'"'
+            .($editor
+                ? ' data-vc-section-id="'.e($section['id'] ?? '').'" data-vc-section-index="'.e((string) $index).'"'
+                : '');
 
-        return '<section class="'.e($class).'"'.$attributes.$style.'><div class="vc-container">'
+        return $this->responsiveSectionStyle($key, $sectionSettings)
+            .'<section class="'.e($class).'"'.$attributes.$style.'><div class="vc-container">'
             .$this->renderBlocks($blocks, $editor, 0)
             .'</div></section>';
+    }
+
+    /**
+     * Stable, sanitized anchor for the device media queries of one section.
+     */
+    private function sectionKey(array $section, int $index): string
+    {
+        $key = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($section['id'] ?? ''));
+
+        return $key !== '' ? $key : 'section-'.$index;
+    }
+
+    /**
+     * Emit one media query block per device override that contains valid values.
+     */
+    private function responsiveSectionStyle(string $key, array $settings): string
+    {
+        $responsive = $settings['responsive'] ?? [];
+
+        if (! is_array($responsive)) {
+            return '';
+        }
+
+        $rules = '';
+
+        foreach (self::SECTION_BREAKPOINTS as $device => $maxWidth) {
+            $overrides = $responsive[$device] ?? null;
+
+            if (! is_array($overrides)) {
+                continue;
+            }
+
+            $declarations = $this->responsiveDeclarations($overrides);
+
+            if ($declarations === '') {
+                continue;
+            }
+
+            $rules .= '@media (max-width: '.$maxWidth.'px){[data-vc-section-key="'.e($key).'"]{'.$declarations.'}}';
+        }
+
+        return $rules === '' ? '' : '<style>'.$rules.'</style>';
+    }
+
+    private function responsiveDeclarations(array $overrides): string
+    {
+        $declarations = [];
+        $paddingTop = $this->cssLength($overrides['padding_top'] ?? null);
+        $paddingBottom = $this->cssLength($overrides['padding_bottom'] ?? null);
+        $background = $this->cssColor($overrides['background_color'] ?? null);
+
+        if ($paddingTop !== null) {
+            $declarations[] = 'padding-top:'.$paddingTop.' !important';
+        }
+
+        if ($paddingBottom !== null) {
+            $declarations[] = 'padding-bottom:'.$paddingBottom.' !important';
+        }
+
+        if ($background !== null) {
+            $declarations[] = 'background-color:'.$background.' !important';
+        }
+
+        return implode(';', $declarations);
+    }
+
+    private function cssLength(mixed $value): ?string
+    {
+        if (! is_string($value) && ! is_int($value) && ! is_float($value)) {
+            return null;
+        }
+
+        $value = trim((string) $value);
+
+        return preg_match('/^[0-9]+(\.[0-9]+)?(px|rem|em|%)?$/', $value) === 1
+            ? (is_numeric($value) ? $value.'px' : $value)
+            : null;
+    }
+
+    private function cssColor(mixed $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $value = trim($value);
+
+        return preg_match('/^(#[0-9a-fA-F]{3,8}|rgba?\([0-9.,%\s]+\)|[a-zA-Z]{3,20})$/', $value) === 1
+            ? $value
+            : null;
     }
 
     private function renderBlock(array $block, bool $editor = false, ?int $blockIndex = null, int $depth = 0): string

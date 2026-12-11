@@ -58,6 +58,34 @@ test.describe('page builder', () => {
         await expect(page.locator('.vc-builder-conflict')).toHaveCount(0);
     });
 
+    test('section device override is stored and shown after reload', async ({ page }) => {
+        await signIn(page);
+        await openBuilder(page);
+
+        await page.getByRole('button', { name: 'Редактор' }).click();
+
+        // Click the section padding, not a block, to open section settings.
+        await page.locator('.vc-builder-section').first().click({ position: { x: 6, y: 6 } });
+        await expect(page.locator('.vc-builder-device-note')).toHaveCount(0);
+
+        await page.locator('.vc-builder-appbar-device', { hasText: 'Mobile' }).click();
+        await expect(page.getByText('Настройки для «Телефон»')).toBeVisible();
+
+        await page.locator('.vc-builder-inspector').getByRole('button', { name: 'Dark surface' }).click();
+        await expect(page.locator('.vc-builder-device-note .vc-builder-chip').first()).toBeVisible();
+
+        await page.getByRole('button', { name: 'Сохранить' }).click();
+        await expect(page.locator('.vc-builder-appbar-status')).toHaveText('Все изменения сохранены');
+
+        await page.reload();
+        await page.getByRole('button', { name: 'Редактор' }).click();
+        await page.locator('.vc-builder-section').first().click({ position: { x: 6, y: 6 } });
+        await page.locator('.vc-builder-appbar-device', { hasText: 'Mobile' }).click();
+
+        await expect(page.getByText('Настройки для «Телефон»')).toBeVisible();
+        await expect(page.locator('.vc-builder-device-note .vc-builder-chip').first()).toBeVisible();
+    });
+
     test('save reports a conflict when another editor saved first', async ({ page }) => {
         await signIn(page);
         await openBuilder(page);

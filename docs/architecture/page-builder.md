@@ -390,6 +390,36 @@ bash scripts/release-check.sh
 позволяют сузить прогон, а `PHP_BIN` и `AI_PORT` задают путь к PHP и порт
 заглушки.
 
+## Device overrides
+
+A section can store values for tablet and mobile next to its desktop values:
+
+```json
+"settings": {
+  "padding_top": 64,
+  "responsive": {
+    "tablet": { "padding_top": 32 },
+    "mobile": { "padding_top": 16, "background_color": "#0f172a" }
+  }
+}
+```
+
+The renderer emits one `<style>` block per section with these overrides inside
+`@media (max-width: 1024px)` (tablet) and `@media (max-width: 640px)` (mobile).
+The section carries a `data-vc-section-key` attribute as the selector anchor,
+so no global class names are required and two sections cannot collide. The
+`!important` flag is needed because the desktop values stay inline.
+
+Only `padding_top`, `padding_bottom` and `background_color` are accepted for
+now. Other values are dropped by a strict check, so a crafted JSON cannot
+close the `<style>` tag. Sections without overrides produce no extra markup.
+
+The canvas shows the values of the selected device, and the inspector writes
+into the override of that device instead of the base settings. A «Сбросить»
+button removes the override of the current device.
+
+Block-level device settings are not implemented yet.
+
 ## Save conflicts
 
 The builder sends the page version it loaded as `expected_updated_at` on both

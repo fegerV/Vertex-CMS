@@ -150,7 +150,7 @@ class BuilderContractTest extends TestCase
 
         $response->assertOk();
         $html = (string) $response->json('html');
-        $this->assertStringContainsString('<section class="vc-section">', $html);
+        $this->assertMatchesRegularExpression('/<section class="vc-section" data-vc-section-key="[^"]+">/', $html);
         $this->assertStringContainsString('<h2 class="vc-heading"', $html);
         $this->assertStringContainsString('Preview only', $html);
 
